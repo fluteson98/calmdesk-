@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CalmDesk</title>
+  <style>
+    :root { --border:#e5e7eb; --text:#111827; --muted:#6b7280; --bg:#ffffff; }
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; background: var(--bg); color: var(--text); margin: 0; }
+    .wrap { max-width: 880px; margin: 40px auto; padding: 0 16px; }
+    h1 { font-size: 34px; margin: 0 0 8px; }
+    p { margin: 0 0 16px; color: var(--muted); }
+    label { display:block; font-weight: 600; margin: 14px 0 8px; }
+    textarea, input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; box-sizing: border-box; }
+    textarea { min-height: 140px; resize: vertical; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button { margin-top: 14px; width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: #111827; color: white; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .err { color: #b91c1c; margin-top: 10px; }
+    .card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 14px; }
+    .card h3 { margin: 0 0 8px; font-size: 14px; }
+    .card pre { white-space: pre-wrap; margin: 0; font-family: inherit; line-height: 1.35; }
+    .footer { margin-top: 26px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>CalmDesk</h1>
+    <p>Paste the complaint → get 3 calm, strict replies (no refunds promised).</p>
+
+    <label>Customer message</label>
+    <textarea id="customerMessage" placeholder="Paste the customer’s email/DM here..."></textarea>
+
+    <div class="row">
+      <div>
+        <label>Product type</label>
+        <input id="productType" placeholder="e.g. serum, moisturizer, cleanser" value="skincare" />
+      </div>
+      <div>
+        <label>Brand tone</label>
+        <input id="brandTone" placeholder="e.g. calm, modern, minimal" value="calm, modern, human" />
+      </div>
+    </div>
+
+    <button id="btn">Generate replies</button>
+    <div id="error" class="err" style="display:none"></div>
+
+    <div id="results"></div>
+
+    <div class="footer">
+      Tip: set OPENAI_API_KEY in server/.env (see README). Keep it server-side only.
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function card(label, text) {
+    const div = document.createElement('div');
+    div.className = 'card';
+    div.innerHTML = `<h3>${label}</h3><pre>${text}</pre>`;
+    return div;
+  }
+
+  $('btn').addEventListener('click', async () => {
+    $('error').style.display = 'none';
+    $('error').textContent = '';
+    $('results').innerHTML = '';
+
+    const customerMessage = $('customerMessage').value.trim();
+    const productType = $('productType').value.trim();
+    const brandTone = $('brandTone').value.trim();
+
+    if (!customerMessage) {
+      $('error').style.display = 'block';
+      $('error').textContent = 'Paste a customer message first.';
+      return;
+    }
+
+    $('btn').disabled = true;
+    $('btn').textContent = 'Generating...';
+
+    try {
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customerMessage, productType, brandTone })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Request failed');
+
+      const replies = data.replies || [];
+      if (!Array.isArray(replies) || replies.length === 0) {
+        throw new Error('No replies returned.');
+      }
+
+      replies.forEach(r => $('results').appendChild(card(r.label || 'Reply', r.text || '')));
+
+    } catch (e) {
+      $('error').style.display = 'block';
+      $('error').textContent = e.message || String(e);
+    } finally {
+      $('btn').disabled = false;
+      $('btn').textContent = 'Generate replies';
+    }
+  });
+</script>
+</body>
+</html>
